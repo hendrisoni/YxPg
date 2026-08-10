@@ -899,7 +899,18 @@ async function runQuery(customSql?: string | MouseEvent) {
   if (!connId || isExecuting.value) return
 
   const originalSql = editor?.state.doc.toString() || ''
-  const sql = (typeof customSql === 'string' && customSql) ? customSql : originalSql
+
+  let sql: string
+  if (typeof customSql === 'string' && customSql) {
+    sql = customSql
+  } else {
+    // Use selection if any, otherwise full doc
+    const sel = editor?.state.selection.main
+    const selectedText = (sel && sel.from !== sel.to)
+      ? editor!.state.sliceDoc(sel.from, sel.to)
+      : ''
+    sql = selectedText.trim() ? selectedText : originalSql
+  }
   if (!sql.trim()) return
 
   // Save original SQL to query history log
