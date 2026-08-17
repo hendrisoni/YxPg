@@ -9,7 +9,7 @@ export interface CatalogItem {
   database_name: string
   schema: string
   name: string
-  type: 'table' | 'view' | 'function'
+  type: 'table' | 'view' | 'function' | 'trigger'
 }
 
 export const useWorkspaceStore = defineStore('workspace', () => {
@@ -23,12 +23,26 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     loading.value = true
     try {
       const dataStr = await (bindings as any).LoadWorkspace()
-      workspaceTree.value = JSON.parse(dataStr)
+      const tree: TreeNode[] = JSON.parse(dataStr)
+      sanitizeTreeNodes(tree)
+      workspaceTree.value = tree
     } catch (e: any) {
       error.value = e.message || String(e)
       workspaceTree.value = []
     } finally {
       loading.value = false
+    }
+  }
+
+  function sanitizeTreeNodes(nodes: TreeNode[]) {
+    for (const node of nodes) {
+      if (node.data?.return_type === 'trigger' || node.data?.type === 'trigger') {
+        node.icon = 'trigger'
+        node.type = 'trigger'
+      }
+      if (node.children && node.children.length > 0) {
+        sanitizeTreeNodes(node.children)
+      }
     }
   }
 

@@ -64,6 +64,8 @@ export function GetForeignKeys(arg1:string,arg2:string,arg3:string):Promise<Arra
 
 export function GetFullSchema(arg1:string):Promise<Record<string, any>>;
 
+export function GetFunctionDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function GetFunctions(arg1:string,arg2:string):Promise<Array<models.FunctionInfo>>;
 
 export function GetIndexes(arg1:string,arg2:string,arg3:string):Promise<Array<models.IndexInfo>>;

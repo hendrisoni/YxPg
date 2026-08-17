@@ -190,7 +190,7 @@ export const useSchemaStore = defineStore('schema', () => {
           tableNodes = schemaTables.map(t => ({
             id: `table_${schema.name}_${t.name}`,
             label: t.name,
-            type: 'table' as const,
+            type: t.type === 'view' ? ('view' as const) : ('table' as const),
             icon: t.type === 'view' ? 'view' : 'table',
             data: t,
           }))
@@ -207,7 +207,7 @@ export const useSchemaStore = defineStore('schema', () => {
             id: `func_${schema.name}_${f.name}`,
             label: f.name,
             type: 'function' as const,
-            icon: 'function',
+            icon: f.return_type === 'trigger' ? 'trigger' : 'function',
             data: f,
           }))
 

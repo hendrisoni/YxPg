@@ -255,6 +255,11 @@ func (a *App) GetTableDDL(connID, schemaName, table string) (string, error) {
 	return a.inspector.GetTableDDL(a.ctx, connID, schemaName, table)
 }
 
+// GetFunctionDDL returns DDL for a function
+func (a *App) GetFunctionDDL(connID, schemaName, functionName string) (string, error) {
+	return a.inspector.GetFunctionDDL(a.ctx, connID, schemaName, functionName)
+}
+
 // RefreshSchema refreshes schema cache
 func (a *App) RefreshSchema(connID string) error {
 	return a.inspector.RefreshSchema(a.ctx, connID)
@@ -1109,9 +1114,10 @@ func (a *App) GetSearchCatalog() ([]CatalogItem, error) {
 			FROM information_schema.tables
 			WHERE table_schema NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
 			UNION ALL
-			SELECT n.nspname AS schema_name, p.proname AS item_name, 'function' AS item_type
+			SELECT n.nspname AS schema_name, p.proname AS item_name, CASE WHEN t.typname = 'trigger' THEN 'trigger' ELSE 'function' END AS item_type
 			FROM pg_proc p
 			JOIN pg_namespace n ON p.pronamespace = n.oid
+			LEFT JOIN pg_type t ON p.prorettype = t.oid
 			WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
 			ORDER BY schema_name, item_name;
 		`

@@ -242,6 +242,8 @@ export interface TableIndexSizeInfo {
   table_bytes: number
   index_bytes: number
   total_bytes: number
+  dead_tuples?: number
+  free_bytes?: number
   indexes?: IndexSizeInfo[]
 }
 
@@ -257,7 +259,8 @@ export interface IndexSizeInfo {
 export interface Tab {
   id: string
   title: string
-  type: 'query' | 'table' | 'builder' | 'ddl' | 'home' | 'log' | 'backup' | 'referential' | 'functions-triggers' | 'maintenance' | 'table-index-size' | 'performance-analyzer'
+  type: 'query' | 'table' | 'view' | 'builder' | 'ddl' | 'home' | 'log' | 'backup' | 'referential' | 'functions-triggers' | 'maintenance' | 'table-index-size' | 'table-column-size' | 'performance-analyzer'
+  icon?: string
   connectionId?: string
   schema?: string
   table?: string
@@ -270,7 +273,7 @@ export interface Tab {
 export interface TreeNode {
   id: string
   label: string
-  type: 'connection' | 'schema' | 'table' | 'view' | 'function' | 'sequence' | 'column' | 'index' | 'category'
+  type: 'connection' | 'schema' | 'table' | 'view' | 'function' | 'trigger' | 'sequence' | 'column' | 'index' | 'category'
   icon?: string
   children?: TreeNode[]
   data?: any

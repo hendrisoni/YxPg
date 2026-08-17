@@ -122,6 +122,10 @@ export function GetFullSchema(arg1) {
   return window['go']['main']['App']['GetFullSchema'](arg1);
 }
 
+export function GetFunctionDDL(arg1, arg2, arg3) {
+  return window['go']['main']['App']['GetFunctionDDL'](arg1, arg2, arg3);
+}
+
 export function GetFunctions(arg1, arg2) {
   return window['go']['main']['App']['GetFunctions'](arg1, arg2);
 }

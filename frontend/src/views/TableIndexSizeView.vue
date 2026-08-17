@@ -128,7 +128,7 @@
           </svg>
           <h3 class="text-sm font-semibold text-red-400">Gagal Memuat Data</h3>
           <p class="text-xs text-text-muted mt-1">{{ errorMessage }}</p>
-          <button @click="loadData" class="mt-3 px-3 py-1 text-xs bg-navy-tertiary hover:bg-navy-hover text-text-primary rounded border border-navy-border">
+          <button @click="() => loadData()" class="mt-3 px-3 py-1 text-xs bg-navy-tertiary hover:bg-navy-hover text-text-primary rounded border border-navy-border">
             Coba Lagi
           </button>
         </div>
@@ -285,14 +285,14 @@
                 </td>
                 <td class="py-2 px-3 text-right font-mono text-text-secondary">{{ formatNumber(item.row_count) }}</td>
                 <td class="py-2 px-3 text-right font-mono">
-                  <span v-if="item.dead_tuples > 0" class="text-amber-400 font-semibold" :title="`${formatNumber(item.dead_tuples)} dead tuples`">
-                    {{ formatNumber(item.dead_tuples) }}
+                  <span v-if="(item.dead_tuples || 0) > 0" class="text-amber-400 font-semibold" :title="`${formatNumber(item.dead_tuples || 0)} dead tuples`">
+                    {{ formatNumber(item.dead_tuples || 0) }}
                   </span>
                   <span v-else class="text-text-muted">0</span>
                 </td>
                 <td class="py-2 px-3 text-right font-mono font-semibold">
-                  <span v-if="item.free_bytes > 0" class="text-orange-400" :title="`Estimasi ruang kosong (bloat): ${formatBytes(item.free_bytes)}`">
-                    {{ formatBytes(item.free_bytes) }}
+                  <span v-if="(item.free_bytes || 0) > 0" class="text-orange-400" :title="`Estimasi ruang kosong (bloat): ${formatBytes(item.free_bytes || 0)}`">
+                    {{ formatBytes(item.free_bytes || 0) }}
                   </span>
                   <span v-else class="text-text-muted">0 B</span>
                 </td>

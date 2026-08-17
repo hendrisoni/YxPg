@@ -3,6 +3,8 @@ package schema
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strings"
 
 	"yxpg/backend/connection"
 	"yxpg/backend/models"
@@ -360,6 +362,50 @@ func (i *Inspector) GetFunctions(ctx context.Context, connID, schema string) ([]
 	return funcs, rows.Err()
 }
 
+// GetFunctionDDL returns the CREATE OR REPLACE FUNCTION DDL for a function
+func (i *Inspector) GetFunctionDDL(ctx context.Context, connID, schema, functionName string) (string, error) {
+	pool, err := i.manager.GetPool(connID)
+	if err != nil {
+		return "", err
+	}
+
+	if schema == "" {
+		schema = "public"
+	}
+
+	rows, err := pool.Query(ctx, `
+		SELECT pg_get_functiondef(p.oid)
+		FROM pg_proc p
+		JOIN pg_namespace n ON p.pronamespace = n.oid
+		WHERE (n.nspname = $1 OR LOWER(n.nspname) = LOWER($1))
+		  AND (p.proname = $2 OR LOWER(p.proname) = LOWER($2))
+		ORDER BY p.oid
+	`, schema, functionName)
+
+	if err != nil {
+		return "", fmt.Errorf("failed to get function definition: %w", err)
+	}
+	defer rows.Close()
+
+	var defs []string
+	for rows.Next() {
+		var def string
+		if err := rows.Scan(&def); err == nil && strings.TrimSpace(def) != "" {
+			def = strings.TrimSpace(def)
+			if !strings.HasSuffix(def, ";") {
+				def += ";"
+			}
+			defs = append(defs, def)
+		}
+	}
+
+	if len(defs) == 0 {
+		return "", fmt.Errorf("function '%s.%s' not found", schema, functionName)
+	}
+
+	return strings.Join(defs, "\n\n"), nil
+}
+
 // GetSequences returns all sequences in a schema
 func (i *Inspector) GetSequences(ctx context.Context, connID, schema string) ([]models.SequenceInfo, error) {
 	pool, err := i.manager.GetPool(connID)
@@ -504,15 +550,79 @@ func (i *Inspector) GetTypes(ctx context.Context, connID, schema string) ([]mode
 	return types, rows.Err()
 }
 
-// GetTableDDL generates the CREATE TABLE DDL for a table
+// GetTableDDL generates the DDL for a table, view, or materialized view
 func (i *Inspector) GetTableDDL(ctx context.Context, connID, schema, table string) (string, error) {
 	// Verify connection exists
-	_, err := i.manager.GetPool(connID)
+	pool, err := i.manager.GetPool(connID)
 	if err != nil {
 		return "", err
 	}
 
-	// Get column definitions
+	if schema == "" {
+		schema = "public"
+	}
+
+	// 1. Check if this relation is a VIEW or MATERIALIZED VIEW via pg_class
+	var relkind string
+	var viewDef string
+	err = pool.QueryRow(ctx, `
+		SELECT c.relkind, COALESCE(pg_get_viewdef(c.oid, true), '')
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE (n.nspname = $1 OR LOWER(n.nspname) = LOWER($1))
+		  AND (c.relname = $2 OR LOWER(c.relname) = LOWER($2))
+		  AND c.relkind IN ('v', 'm')
+		LIMIT 1
+	`, schema, table).Scan(&relkind, &viewDef)
+
+	if err == nil && (relkind == "v" || relkind == "m") {
+		viewDef = strings.TrimSpace(viewDef)
+		if viewDef == "" {
+			// Fallback: try information_schema.views
+			_ = pool.QueryRow(ctx, `
+				SELECT view_definition
+				FROM information_schema.views
+				WHERE (table_schema = $1 OR LOWER(table_schema) = LOWER($1))
+				  AND (table_name = $2 OR LOWER(table_name) = LOWER($2))
+				LIMIT 1
+			`, schema, table).Scan(&viewDef)
+			viewDef = strings.TrimSpace(viewDef)
+		}
+
+		if viewDef != "" {
+			if strings.HasSuffix(viewDef, ";") {
+				viewDef = strings.TrimSuffix(viewDef, ";")
+				viewDef = strings.TrimSpace(viewDef)
+			}
+			viewDef = cleanViewDef(viewDef)
+			if relkind == "m" {
+				return fmt.Sprintf("-- View: %s.%s\n\n-- DROP MATERIALIZED VIEW %s.%s;\n\nCREATE MATERIALIZED VIEW %s.%s\n AS\n%s;", schema, table, schema, table, schema, table, viewDef), nil
+			}
+			return fmt.Sprintf("-- View: %s.%s\n\n-- DROP VIEW %s.%s;\n\nCREATE OR REPLACE VIEW %s.%s\n AS\n%s;", schema, table, schema, table, schema, table, viewDef), nil
+		}
+	}
+
+	// 2. Secondary Fallback check: information_schema.views directly
+	var isViewDef string
+	errIsView := pool.QueryRow(ctx, `
+		SELECT view_definition
+		FROM information_schema.views
+		WHERE (table_schema = $1 OR LOWER(table_schema) = LOWER($1))
+		  AND (table_name = $2 OR LOWER(table_name) = LOWER($2))
+		LIMIT 1
+	`, schema, table).Scan(&isViewDef)
+
+	if errIsView == nil && strings.TrimSpace(isViewDef) != "" {
+		isViewDef = strings.TrimSpace(isViewDef)
+		if strings.HasSuffix(isViewDef, ";") {
+			isViewDef = strings.TrimSuffix(isViewDef, ";")
+			isViewDef = strings.TrimSpace(isViewDef)
+		}
+		isViewDef = cleanViewDef(isViewDef)
+		return fmt.Sprintf("-- View: %s.%s\n\n-- DROP VIEW %s.%s;\n\nCREATE OR REPLACE VIEW %s.%s\n AS\n%s;", schema, table, schema, table, schema, table, isViewDef), nil
+	}
+
+	// Get column definitions for tables
 	columns, err := i.GetColumns(ctx, connID, schema, table)
 	if err != nil {
 		return "", err
@@ -526,7 +636,7 @@ func (i *Inspector) GetTableDDL(ctx context.Context, connID, schema, table strin
 		}
 	}
 
-	ddl := fmt.Sprintf("CREATE TABLE %s.%s (\n", schema, table)
+	ddl := fmt.Sprintf("-- Table: %s.%s\n\n-- DROP TABLE %s.%s;\n\nCREATE TABLE %s.%s (\n", schema, table, schema, table, schema, table)
 	for idx, col := range columns {
 		ddl += fmt.Sprintf("    %s %s", col.ColumnName, formatDataType(col))
 		if col.IsNullable {
@@ -566,6 +676,54 @@ func formatDataType(col models.ColumnInfo) string {
 		return fmt.Sprintf("%s(%d)", dt, *col.CharacterMaximumLength)
 	}
 	return dt
+}
+
+// cleanViewDef strips redundant extra parentheses from PostgreSQL view definitions
+func cleanViewDef(sql string) string {
+	sql = strings.TrimSpace(sql)
+
+	// Clean (column)::type -> column::type
+	reColCast := regexp.MustCompile(`\(([a-zA-Z0-9_\.]+)\)::`)
+	sql = reColCast.ReplaceAllString(sql, "$1::")
+
+	lines := strings.Split(sql, "\n")
+	var cleaned []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+
+		// 1. Clean FROM ((table alias ... -> FROM table alias
+		if strings.HasPrefix(trimmed, "FROM ((") {
+			line = strings.Replace(line, "FROM ((", "FROM ", 1)
+		} else if strings.HasPrefix(trimmed, "FROM (") {
+			line = strings.Replace(line, "FROM (", "FROM ", 1)
+		}
+
+		// 2. Clean ON ((a = b))) -> ON a = b
+		if strings.Contains(line, " ON ") {
+			reOn := regexp.MustCompile(`ON\s+\(\((.*?)\)\)+`)
+			line = reOn.ReplaceAllString(line, "ON $1")
+			reOnSingle := regexp.MustCompile(`ON\s+\((.*?)\)`)
+			line = reOnSingle.ReplaceAllString(line, "ON $1")
+		}
+
+		// 3. Strip extra trailing parens on JOIN lines
+		if (strings.Contains(line, "JOIN ") || strings.HasPrefix(trimmed, "FROM ")) && !strings.Contains(line, "SELECT ") {
+			if strings.HasSuffix(strings.TrimSpace(line), ");") {
+				line = regexp.MustCompile(`\)+\s*;$`).ReplaceAllString(line, ";")
+			} else if strings.HasSuffix(strings.TrimSpace(line), ")") {
+				line = regexp.MustCompile(`\)+\s*$`).ReplaceAllString(line, "")
+			}
+		}
+
+		// 4. Clean (((expr) || expr) -> (expr) || expr
+		if strings.Contains(line, "(((") {
+			line = strings.Replace(line, "(((", "(", 1)
+		}
+
+		cleaned = append(cleaned, line)
+	}
+
+	return strings.Join(cleaned, "\n")
 }
 
 func joinColumns(cols []string) string {

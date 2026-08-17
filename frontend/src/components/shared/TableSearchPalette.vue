@@ -447,6 +447,7 @@ function iconComponent(type: string) {
     table: TableIcon,
     view: ViewIcon,
     function: FunctionIcon,
+    trigger: TriggerIcon,
   }
   return icons[type] || TableIcon
 }
@@ -454,8 +455,9 @@ function iconComponent(type: string) {
 function iconColor(type: string) {
   const colors: Record<string, string> = {
     table: 'text-accent-green',
-    view: 'text-accent-amber',
+    view: 'text-lime-400',
     function: 'text-purple-400',
+    trigger: 'text-amber-400',
   }
   return colors[type] || 'text-text-secondary'
 }
@@ -463,8 +465,9 @@ function iconColor(type: string) {
 function typeBadgeClass(type: string) {
   const classes: Record<string, string> = {
     table: 'bg-accent-green/10 text-accent-green',
-    view: 'bg-accent-amber/10 text-accent-amber',
+    view: 'bg-lime-400/15 text-lime-400',
     function: 'bg-purple-500/10 text-purple-400',
+    trigger: 'bg-amber-500/15 text-amber-400',
   }
   return classes[type] || 'bg-navy-tertiary text-text-secondary'
 }
@@ -479,8 +482,9 @@ function TableIcon() {
 
 function ViewIcon() {
   return h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', class: 'w-4 h-4' }, [
-    h('path', { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }),
-    h('circle', { cx: '12', cy: '12', r: '3' }),
+    h('rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }),
+    h('rect', { x: '7', y: '7', width: '10', height: '10', rx: '1' }),
+    h('rect', { x: '10', y: '10', width: '4', height: '4' }),
   ])
 }
 
@@ -489,6 +493,12 @@ function FunctionIcon() {
     h('path', { d: 'M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3' }),
     h('path', { d: 'M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3' }),
     h('path', { d: 'M9 12h6M12 9v6' }),
+  ])
+}
+
+function TriggerIcon() {
+  return h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', class: 'w-4 h-4' }, [
+    h('polygon', { points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2' }),
   ])
 }
 </script>

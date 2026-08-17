@@ -70,6 +70,7 @@
           ref="canvasRef"
           class="flex-1 relative bg-navy-primary overflow-hidden cursor-default"
           @dragover.prevent
+          @dragenter.prevent
           @drop="handleCanvasDrop"
           @wheel="handleCanvasWheel"
         >
@@ -1031,19 +1032,72 @@ function findNodeInTree(nodes: any[], id: string): any | null {
 // Canvas Drag-and-drop table loader
 async function handleCanvasDrop(e: DragEvent) {
   e.preventDefault()
-  const nodeId = e.dataTransfer?.getData('text/plain')
-  if (!nodeId) return
 
-  const node = findNodeInTree(workspaceStore.workspaceTree, nodeId)
-  if (!node || (node.type !== 'table' && node.type !== 'view')) return
+  let node: any = null
+  let schemaName = ''
+  let tableName = ''
+  let connId = ''
 
-  const schemaName = node.data?.schema || 'public'
-  const tableName = node.data?.name || node.data?.table || node.label
-  const connId = node.data?.connectionId || connectionsStore.currentConnectionId
+  // 1. Try application/json payload first (sent by SchemaTreeNode)
+  const jsonStr = e.dataTransfer?.getData('application/json')
+  if (jsonStr) {
+    try {
+      const tableData = JSON.parse(jsonStr)
+      if (tableData.schema && (tableData.name || tableData.label)) {
+        schemaName = tableData.schema
+        tableName = tableData.name || tableData.label
+        connId = tableData.connectionId || ''
+      }
+      if (tableData.id) {
+        node = findNodeInTree(workspaceStore.workspaceTree, tableData.id)
+      }
+    } catch (err) {
+      console.error('Failed to parse application/json drag payload:', err)
+    }
+  }
 
+  // 2. Try text/plain payload (can be JSON array string e.g. ["nodeId"], JSON object, or raw string ID)
+  if (!schemaName || !tableName) {
+    const rawText = e.dataTransfer?.getData('text/plain')
+    if (rawText) {
+      let nodeId = rawText
+      try {
+        const parsed = JSON.parse(rawText)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          nodeId = parsed[0]
+        } else if (typeof parsed === 'string') {
+          nodeId = parsed
+        } else if (parsed && typeof parsed === 'object') {
+          if (parsed.id) nodeId = parsed.id
+          if (parsed.schema && (parsed.name || parsed.label)) {
+            schemaName = parsed.schema
+            tableName = parsed.name || parsed.label
+            connId = parsed.connectionId || ''
+          }
+        }
+      } catch (err) {
+        // Raw string ID
+      }
+
+      if (nodeId && !node) {
+        node = findNodeInTree(workspaceStore.workspaceTree, nodeId)
+      }
+    }
+  }
+
+  // 3. Fallback to node if schemaName / tableName not resolved
+  if (node && (node.type === 'table' || node.type === 'view')) {
+    schemaName = schemaName || node.data?.schema || 'public'
+    tableName = tableName || node.data?.name || node.data?.table || node.label
+    connId = connId || node.data?.connectionId || connectionsStore.currentConnectionId
+  }
+
+  if (!tableName) return
+  schemaName = schemaName || 'public'
+  connId = connId || connectionsStore.currentConnectionId
   if (!connId) return
 
-  if (node.data?.connectionId) {
+  if (node?.data?.connectionId) {
     tabsStore.updateTab(props.tab.id, { connectionId: node.data.connectionId })
   }
 
@@ -1126,8 +1180,12 @@ function dragTable(e: MouseEvent) {
   let newX = (e.clientX - dragOffset.x) / zoomScale.value
   let newY = (e.clientY - dragOffset.y) / zoomScale.value
 
-  draggingTable.value.x = Math.max(10, Math.min((rect.width / zoomScale.value) - 250, newX))
-  draggingTable.value.y = Math.max(10, Math.min((rect.height / zoomScale.value) - 50, newY))
+  const cardWidth = draggingTable.value.width || 260
+  const maxAllowedX = Math.max(10, (rect.width / zoomScale.value) - Math.min(cardWidth, rect.width / zoomScale.value - 20))
+  const maxAllowedY = Math.max(10, (rect.height / zoomScale.value) - 40)
+
+  draggingTable.value.x = Math.max(10, Math.min(maxAllowedX, newX))
+  draggingTable.value.y = Math.max(10, Math.min(maxAllowedY, newY))
 
   recalculatePositions()
 }
@@ -1260,8 +1318,8 @@ function endConnection(e: MouseEvent) {
     const canvas = canvasRef.value
     if (canvas) {
       const rect = canvas.getBoundingClientRect()
-      const mx = e.clientX - rect.left
-      const my = e.clientY - rect.top
+      const mx = (e.clientX - rect.left) / zoomScale.value
+      const my = (e.clientY - rect.top) / zoomScale.value
       const target = findNearestAnchor(mx, my)
 
       if (target && target.tableId !== dragStartAnchor.value.tableId) {

@@ -26,11 +26,24 @@
         ]"
       >
         <!-- Tab icon -->
-        <svg v-if="tab.type === 'query'" class="w-3.5 h-3.5 flex-shrink-0 text-accent-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <svg v-if="tab.icon === 'trigger'" class="w-3.5 h-3.5 flex-shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+        <svg v-else-if="tab.icon === 'function' || tab.type === 'functions-triggers'" class="w-3.5 h-3.5 flex-shrink-0 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3" />
+          <path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+        </svg>
+        <svg v-else-if="tab.type === 'query'" class="w-3.5 h-3.5 flex-shrink-0 text-accent-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />
         </svg>
         <svg v-else-if="tab.type === 'table'" class="w-3.5 h-3.5 flex-shrink-0 text-accent-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18" />
+        </svg>
+        <svg v-else-if="tab.type === 'view' || tab.icon === 'view'" class="w-3.5 h-3.5 flex-shrink-0 text-lime-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <rect x="7" y="7" width="10" height="10" rx="1" />
+          <rect x="10" y="10" width="4" height="4" />
         </svg>
         <svg v-else-if="tab.type === 'builder'" class="w-3.5 h-3.5 flex-shrink-0 text-orange-500 drop-shadow-[0_0_3px_rgba(249,115,22,0.85)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <!-- Top Left Table -->
@@ -58,9 +71,6 @@
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
           <polyline points="17 8 12 3 7 8" />
           <line x1="12" y1="3" x2="12" y2="15" />
-        </svg>
-        <svg v-else-if="tab.type === 'functions-triggers'" class="w-3.5 h-3.5 flex-shrink-0 text-purple-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
         </svg>
         <svg v-else-if="tab.type === 'performance-analyzer'" class="w-3.5 h-3.5 flex-shrink-0 text-teal-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />

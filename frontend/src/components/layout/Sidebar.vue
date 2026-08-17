@@ -162,6 +162,7 @@
         <div v-else-if="filteredTree.length > 0">
           <SchemaTreeNode v-for="node in filteredTree" :key="node.id" :node="node" :level="0"
             :selected-node-ids="selectedNodeIds" @select-node="handleSelectNode" @open-table="handleOpenTable"
+            @open-function="handleOpenFunction"
             @open-query="handleOpenQuery" @copy-name="handleCopyName" @copy-select="handleCopySelect"
             @view-ddl="handleViewDDL" @drop-table="handleDropTable" @delete-node="handleDeleteNode"
             @rename-node="handleRenameNode" />
@@ -483,6 +484,31 @@ function handleOpenTable(schema: string, table: string, connectionId?: string) {
     connectionId: connId,
     schema,
     table,
+  })
+}
+
+async function handleOpenFunction(schema: string, functionName: string, connectionId?: string) {
+  const connId = connectionId || connectionsStore.currentConnectionId
+  if (!connId) return
+
+  let sql = ''
+  try {
+    const bindings = connectionsStore.getWailsBindings()
+    sql = await bindings.GetFunctionDDL(connId, schema, functionName)
+  } catch (e: any) {
+    console.error('Failed to get function DDL:', e)
+    sql = `-- Failed to load function definition for ${schema}.${functionName}: ${e?.message || e}`
+  }
+
+  const isTrigger = sql.toLowerCase().includes('returns trigger')
+
+  tabsStore.createTab('query', {
+    title: functionName,
+    connectionId: connId,
+    schema,
+    table: functionName,
+    icon: isTrigger ? 'trigger' : 'function',
+    sql,
   })
 }
 

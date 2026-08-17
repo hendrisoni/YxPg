@@ -75,6 +75,7 @@
         :selected-node-ids="selectedNodeIds"
         @select-node="(id, event) => $emit('select-node', id, event)"
         @open-table="(schema, name, connId) => $emit('open-table', schema, name, connId)"
+        @open-function="(schema, name, connId) => $emit('open-function', schema, name, connId)"
         @open-query="(schema, name, connId) => $emit('open-query', schema, name, connId)"
         @copy-name="$emit('copy-name', $event)"
         @copy-select="$emit('copy-select', $event)"
@@ -115,6 +116,7 @@ const props = defineProps<{
 
 const emit = defineEmits([
   'open-table',
+  'open-function',
   'open-query',
   'copy-name',
   'copy-select',
@@ -157,34 +159,42 @@ function toggleExpand() {
   }
 }
 
+const effectiveIcon = computed(() => {
+  if (props.node.icon === 'trigger' || props.node.type === 'trigger') return 'trigger'
+  if (props.node.data?.return_type === 'trigger' || props.node.data?.type === 'trigger') return 'trigger'
+  return props.node.icon || props.node.type
+})
+
 const iconComponent = computed(() => {
   const icons: Record<string, any> = {
     database: DatabaseIcon,
     table: TableIcon,
     view: ViewIcon,
     function: FunctionIcon,
+    trigger: TriggerIcon,
     sequence: SequenceIcon,
     column: ColumnIcon,
     index: IndexIcon,
     type: TypeIcon,
     category: FolderIcon,
   }
-  return icons[props.node.icon || props.node.type] || TableIcon
+  return icons[effectiveIcon.value] || TableIcon
 })
 
 const iconColor = computed(() => {
   const colors: Record<string, string> = {
     database: 'text-accent-blue',
     table: 'text-accent-green',
-    view: 'text-accent-amber',
+    view: 'text-lime-400',
     function: 'text-purple-400',
+    trigger: 'text-amber-400',
     sequence: 'text-cyan-400',
     column: 'text-text-secondary',
     index: 'text-orange-400',
     type: 'text-pink-400',
     category: 'text-amber-400',
   }
-  return colors[props.node.icon || props.node.type] || 'text-text-secondary'
+  return colors[effectiveIcon.value] || 'text-text-secondary'
 })
 
 const connectionInitial = computed(() => {
@@ -245,8 +255,8 @@ function handleDoubleClick() {
     const objectName = name || props.node.label
     if (props.node.type === 'table' || props.node.type === 'view') {
       emit('view-ddl', schema, objectName, connectionId)
-    } else if (props.node.type === 'function') {
-      emit('open-query', schema, objectName, connectionId)
+    } else if (props.node.type === 'function' || props.node.type === 'trigger' || effectiveIcon.value === 'trigger') {
+      emit('open-function', schema, objectName, connectionId)
     }
   }
 }
@@ -388,7 +398,11 @@ async function handleMenuSelect(action: string) {
   if (!connectionId || !schema || !table) return
 
   if (action === 'open') {
-    emit('open-table', schema, table, connectionId)
+    if (props.node.type === 'function' || props.node.type === 'trigger' || effectiveIcon.value === 'trigger') {
+      emit('open-function', schema, table, connectionId)
+    } else {
+      emit('open-table', schema, table, connectionId)
+    }
   } else if (action === 'properties') {
     emit('view-ddl', schema, table, connectionId)
   } else if (action === 'dml') {
@@ -441,8 +455,9 @@ function TableIcon() {
 
 function ViewIcon() {
   return h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', class: 'w-4 h-4' }, [
-    h('path', { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' }),
-    h('circle', { cx: '12', cy: '12', r: '3' }),
+    h('rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }),
+    h('rect', { x: '7', y: '7', width: '10', height: '10', rx: '1' }),
+    h('rect', { x: '10', y: '10', width: '4', height: '4' }),
   ])
 }
 
@@ -451,6 +466,12 @@ function FunctionIcon() {
     h('path', { d: 'M8 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h3' }),
     h('path', { d: 'M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3' }),
     h('path', { d: 'M9 12h6M12 9v6' }),
+  ])
+}
+
+function TriggerIcon() {
+  return h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', class: 'w-4 h-4' }, [
+    h('polygon', { points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2' }),
   ])
 }
 
