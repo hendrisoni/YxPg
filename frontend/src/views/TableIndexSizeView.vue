@@ -441,7 +441,7 @@ import { useSchemaStore } from '../stores/schema'
 import { useTabsStore } from '../stores/tabs'
 import { useUiStore } from '../stores/ui'
 import type { Tab, TableIndexSizeInfo } from '../types'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 
 const props = defineProps<{
   tab: Tab

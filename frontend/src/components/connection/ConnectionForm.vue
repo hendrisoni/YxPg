@@ -162,7 +162,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useConnectionsStore } from '../../stores/connections'
 import type { Connection, ConnectionTestResult } from '../../types'
 import Modal from '../shared/Modal.vue'
-import * as App from '../../../wailsjs/go/main/App'
+import * as App from '../../../bindings/yxpg/app'
 
 const props = defineProps<{
   connection?: Connection | null

@@ -221,8 +221,8 @@
 import { ref, reactive, watch, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useConnectionsStore } from '../stores/connections'
 import { useUiStore } from '../stores/ui'
-import * as App from '../../wailsjs/go/main/App'
-import { EventsOn, EventsOff } from '../../wailsjs/runtime/runtime'
+import * as App from '../../bindings/yxpg/app'
+import { Events } from '@wailsio/runtime'
 
 const connectionsStore = useConnectionsStore()
 const uiStore = useUiStore()
@@ -289,12 +289,13 @@ onMounted(() => {
   }
 
   // Bind Wails real-time backend log streaming
-  EventsOn('maintenance:log', (message: string) => {
-    logs.value.push(message)
+  Events.On('maintenance:log', (ev: { data: string }) => {
+    logs.value.push(ev.data)
     scrollToBottom()
   })
 
-  EventsOn('maintenance:status', (data: { status: 'success' | 'error'; message: string }) => {
+  Events.On('maintenance:status', (ev: { data: { status: 'success' | 'error'; message: string } }) => {
+    const data = ev.data
     status.value = data.status
     running.value = false
     if (data.status === 'error') {
@@ -315,8 +316,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  EventsOff('maintenance:log')
-  EventsOff('maintenance:status')
+  Events.Off('maintenance:log')
+  Events.Off('maintenance:status')
 })
 
 // When connectionId changes, fetch databases and schema info

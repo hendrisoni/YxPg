@@ -220,8 +220,8 @@
 import { ref, reactive, watch, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useConnectionsStore } from '../stores/connections'
 import { useUiStore } from '../stores/ui'
-import * as App from '../../wailsjs/go/main/App'
-import { EventsOn, EventsOff } from '../../wailsjs/runtime/runtime'
+import * as App from '../../bindings/yxpg/app'
+import { Events } from '@wailsio/runtime'
 
 const connectionsStore = useConnectionsStore()
 const uiStore = useUiStore()
@@ -261,12 +261,13 @@ onMounted(() => {
   }
 
   // Hook into Wails events
-  EventsOn('backup:log', (message: string) => {
-    logs.value.push(message)
+  Events.On('backup:log', (ev: { data: string }) => {
+    logs.value.push(ev.data)
     scrollToBottom()
   })
 
-  EventsOn('backup:status', (data: { status: 'success' | 'error'; message: string }) => {
+  Events.On('backup:status', (ev: { data: { status: 'success' | 'error'; message: string } }) => {
+    const data = ev.data
     status.value = data.status
     running.value = false
     if (data.status === 'error') {
@@ -289,8 +290,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  EventsOff('backup:log')
-  EventsOff('backup:status')
+  Events.Off('backup:log')
+  Events.Off('backup:status')
 })
 
 // Watch format and clear disableTriggers if dataOnly is unchecked

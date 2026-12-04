@@ -1094,7 +1094,7 @@ async function handleCanvasDrop(e: DragEvent) {
 
   if (!tableName) return
   schemaName = schemaName || 'public'
-  connId = connId || connectionsStore.currentConnectionId
+  connId = connId || connectionsStore.currentConnectionId || ''
   if (!connId) return
 
   if (node?.data?.connectionId) {

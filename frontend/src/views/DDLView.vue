@@ -604,7 +604,7 @@ import { useSchemaStore } from '../stores/schema'
 import { useUiStore } from '../stores/ui'
 import type { Tab } from '../types'
 import Modal from '../components/shared/Modal.vue'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 import DDLView_Depend from './DDLView_Depend.vue'
 
 const props = defineProps<{

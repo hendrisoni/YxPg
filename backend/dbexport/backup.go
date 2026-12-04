@@ -11,7 +11,8 @@ import (
 	"strings"
 
 	"yxpg/backend/models"
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // BackupOptions defines the parameters for pg_dump
@@ -29,6 +30,12 @@ type BackupOptions struct {
 	DisableTriggers bool   `json:"disable_triggers"`
 	Verbose         bool   `json:"verbose"`
 	PgBinPath       string `json:"pg_bin_path"`
+}
+
+func emitBackupEvent(name string, data any) {
+	if app := application.Get(); app != nil {
+		app.Event.Emit(name, data)
+	}
 }
 
 // RunPgDump executes pg_dump with the specified options and streams logs to the frontend
@@ -84,8 +91,8 @@ func RunPgDump(ctx context.Context, conn models.Connection, opts BackupOptions) 
 	}
 
 	// Emit initial status
-	wailsruntime.EventsEmit(ctx, "backup:log", fmt.Sprintf("Starting backup of database '%s' to '%s'...", opts.Database, opts.OutputPath))
-	wailsruntime.EventsEmit(ctx, "backup:log", fmt.Sprintf("Running command: %s %s", pgDumpCmd, strings.Join(args, " ")))
+	emitBackupEvent("backup:log", fmt.Sprintf("Starting backup of database '%s' to '%s'...", opts.Database, opts.OutputPath))
+	emitBackupEvent("backup:log", fmt.Sprintf("Running command: %s %s", pgDumpCmd, strings.Join(args, " ")))
 
 	// 3. Prepare exec.Command
 	cmd := exec.CommandContext(ctx, pgDumpCmd, args...)
@@ -96,22 +103,22 @@ func RunPgDump(ctx context.Context, conn models.Connection, opts BackupOptions) 
 	// Redirect stderr to read log lines from pg_dump
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
-		wailsruntime.EventsEmit(ctx, "backup:log", fmt.Sprintf("Error creating stderr pipe: %v", err))
+		emitBackupEvent("backup:log", fmt.Sprintf("Error creating stderr pipe: %v", err))
 		return err
 	}
 
 	// Redirect stdout to read (usually empty if we use -f, but useful)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		wailsruntime.EventsEmit(ctx, "backup:log", fmt.Sprintf("Error creating stdout pipe: %v", err))
+		emitBackupEvent("backup:log", fmt.Sprintf("Error creating stdout pipe: %v", err))
 		return err
 	}
 
 	// Start command
 	if err := cmd.Start(); err != nil {
 		errStr := fmt.Sprintf("Failed to start pg_dump process: %v\nMake sure PostgreSQL bin directory is correct in Settings.", err)
-		wailsruntime.EventsEmit(ctx, "backup:log", errStr)
-		wailsruntime.EventsEmit(ctx, "backup:status", map[string]interface{}{
+		emitBackupEvent("backup:log", errStr)
+		emitBackupEvent("backup:status", map[string]interface{}{
 			"status":  "error",
 			"message": errStr,
 		})
@@ -123,10 +130,10 @@ func RunPgDump(ctx context.Context, conn models.Connection, opts BackupOptions) 
 		scanner := bufio.NewScanner(stderr)
 		for scanner.Scan() {
 			line := scanner.Text()
-			wailsruntime.EventsEmit(ctx, "backup:log", line)
+			emitBackupEvent("backup:log", line)
 		}
 		if err := scanner.Err(); err != nil {
-			wailsruntime.EventsEmit(ctx, "backup:log", fmt.Sprintf("Error reading stderr: %v", err))
+			emitBackupEvent("backup:log", fmt.Sprintf("Error reading stderr: %v", err))
 		}
 	}()
 
@@ -135,10 +142,10 @@ func RunPgDump(ctx context.Context, conn models.Connection, opts BackupOptions) 
 		scanner := bufio.NewScanner(stdout)
 		for scanner.Scan() {
 			line := scanner.Text()
-			wailsruntime.EventsEmit(ctx, "backup:log", line)
+			emitBackupEvent("backup:log", line)
 		}
 		if err := scanner.Err(); err != nil {
-			wailsruntime.EventsEmit(ctx, "backup:log", fmt.Sprintf("Error reading stdout: %v", err))
+			emitBackupEvent("backup:log", fmt.Sprintf("Error reading stdout: %v", err))
 		}
 	}()
 
@@ -147,15 +154,15 @@ func RunPgDump(ctx context.Context, conn models.Connection, opts BackupOptions) 
 		err := cmd.Wait()
 		if err != nil {
 			errStr := fmt.Sprintf("pg_dump finished with error: %v", err)
-			wailsruntime.EventsEmit(ctx, "backup:log", errStr)
-			wailsruntime.EventsEmit(ctx, "backup:status", map[string]interface{}{
+			emitBackupEvent("backup:log", errStr)
+			emitBackupEvent("backup:status", map[string]interface{}{
 				"status":  "error",
 				"message": errStr,
 			})
 		} else {
 			successStr := "Backup completed successfully!"
-			wailsruntime.EventsEmit(ctx, "backup:log", successStr)
-			wailsruntime.EventsEmit(ctx, "backup:status", map[string]interface{}{
+			emitBackupEvent("backup:log", successStr)
+			emitBackupEvent("backup:status", map[string]interface{}{
 				"status":  "success",
 				"message": successStr,
 			})

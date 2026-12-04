@@ -218,7 +218,7 @@ import { usePerformanceStore } from '../stores/performance'
 import { formatSQL } from '../utils/sql-formatter'
 import type { Tab, QueryResult } from '../types'
 import ResultGrid from '../components/query/ResultGrid.vue'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 
 const props = defineProps<{
   tab: Tab

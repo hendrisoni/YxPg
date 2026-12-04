@@ -135,7 +135,7 @@ import { ref, onMounted, watch } from 'vue'
 import { useConnectionsStore } from '../stores/connections'
 import { useUiStore } from '../stores/ui'
 import type { Tab } from '../types'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 import { 
   ChevronRight, 
   ChevronDown, 

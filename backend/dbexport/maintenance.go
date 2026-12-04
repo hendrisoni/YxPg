@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // MaintenanceOptions defines the configuration for a database maintenance task
@@ -21,6 +21,12 @@ type MaintenanceOptions struct {
 	SchemaName   string `json:"schema_name"` // optional schema target
 	TableName    string `json:"table_name"`  // optional table target
 	Verbose      bool   `json:"verbose"`
+}
+
+func emitMaintenanceEvent(name string, data any) {
+	if app := application.Get(); app != nil {
+		app.Event.Emit(name, data)
+	}
 }
 
 // RunMaintenance executes a maintenance task over a dedicated connection and streams notices
@@ -54,8 +60,8 @@ func RunMaintenance(ctx context.Context, conn models.Connection, opts Maintenanc
 		return fmt.Errorf("unknown maintenance task: %s", opts.Task)
 	}
 
-	wailsruntime.EventsEmit(ctx, "maintenance:log", fmt.Sprintf("[%s] Starting database maintenance on database '%s'...", time.Now().Format("15:04:05"), opts.Database))
-	wailsruntime.EventsEmit(ctx, "maintenance:log", fmt.Sprintf("Executing query: %s", sql))
+	emitMaintenanceEvent("maintenance:log", fmt.Sprintf("[%s] Starting database maintenance on database '%s'...", time.Now().Format("15:04:05"), opts.Database))
+	emitMaintenanceEvent("maintenance:log", fmt.Sprintf("Executing query: %s", sql))
 
 	// 2. Parse config and connect
 	sslMode := conn.SSLMode
@@ -70,8 +76,8 @@ func RunMaintenance(ctx context.Context, conn models.Connection, opts Maintenanc
 	config, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		errStr := fmt.Sprintf("Failed to parse connection config: %v", err)
-		wailsruntime.EventsEmit(ctx, "maintenance:log", errStr)
-		wailsruntime.EventsEmit(ctx, "maintenance:status", map[string]interface{}{
+		emitMaintenanceEvent("maintenance:log", errStr)
+		emitMaintenanceEvent("maintenance:status", map[string]interface{}{
 			"status":  "error",
 			"message": errStr,
 		})
@@ -80,14 +86,14 @@ func RunMaintenance(ctx context.Context, conn models.Connection, opts Maintenanc
 
 	// Capture notice/warnings logs and stream them to the frontend
 	config.OnNotice = func(c *pgconn.PgConn, notice *pgconn.Notice) {
-		wailsruntime.EventsEmit(ctx, "maintenance:log", fmt.Sprintf("[%s] %s", notice.Severity, notice.Message))
+		emitMaintenanceEvent("maintenance:log", fmt.Sprintf("[%s] %s", notice.Severity, notice.Message))
 	}
 
 	dbConn, err := pgx.ConnectConfig(ctx, config)
 	if err != nil {
 		errStr := fmt.Sprintf("Failed to connect: %v", err)
-		wailsruntime.EventsEmit(ctx, "maintenance:log", errStr)
-		wailsruntime.EventsEmit(ctx, "maintenance:status", map[string]interface{}{
+		emitMaintenanceEvent("maintenance:log", errStr)
+		emitMaintenanceEvent("maintenance:status", map[string]interface{}{
 			"status":  "error",
 			"message": errStr,
 		})
@@ -102,8 +108,8 @@ func RunMaintenance(ctx context.Context, conn models.Connection, opts Maintenanc
 
 	if err != nil {
 		errStr := fmt.Sprintf("Maintenance failed: %v", err)
-		wailsruntime.EventsEmit(ctx, "maintenance:log", errStr)
-		wailsruntime.EventsEmit(ctx, "maintenance:status", map[string]interface{}{
+		emitMaintenanceEvent("maintenance:log", errStr)
+		emitMaintenanceEvent("maintenance:status", map[string]interface{}{
 			"status":  "error",
 			"message": errStr,
 		})
@@ -111,8 +117,8 @@ func RunMaintenance(ctx context.Context, conn models.Connection, opts Maintenanc
 	}
 
 	successMsg := fmt.Sprintf("Completed maintenance successfully in %v!", duration.Round(time.Millisecond))
-	wailsruntime.EventsEmit(ctx, "maintenance:log", successMsg)
-	wailsruntime.EventsEmit(ctx, "maintenance:status", map[string]interface{}{
+	emitMaintenanceEvent("maintenance:log", successMsg)
+	emitMaintenanceEvent("maintenance:status", map[string]interface{}{
 		"status":  "success",
 		"message": successMsg,
 	})

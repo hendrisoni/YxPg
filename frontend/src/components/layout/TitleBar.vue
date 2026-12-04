@@ -63,7 +63,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WindowMinimise, WindowToggleMaximise, Quit } from '../../../wailsjs/runtime/runtime'
+import { Window, Application } from '@wailsio/runtime'
 import { useConnectionsStore } from '../../stores/connections'
 
 const connectionsStore = useConnectionsStore()
@@ -81,15 +81,15 @@ function triggerSearch() {
 }
 
 function minimizeWindow() {
-  WindowMinimise()
+  Window.Minimise()
 }
 
 function maximizeWindow() {
-  WindowToggleMaximise()
+  Window.ToggleMaximise()
 }
 
 function closeWindow() {
-  Quit()
+  Application.Quit()
 }
 </script>
 

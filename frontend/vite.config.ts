@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import net from 'net'
+import wails from '@wailsio/runtime/plugins/vite'
 
 function getFreePort(startPort: number = 5173): Promise<number> {
   return new Promise((resolve) => {
@@ -24,6 +25,7 @@ export default defineConfig(async () => {
   return {
     plugins: [
       vue(),
+      wails('./bindings'),
       VueDevTools({
         launchEditor: resolve(__dirname, 'antigravity-launcher.bat')
       }),

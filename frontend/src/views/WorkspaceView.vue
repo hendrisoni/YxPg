@@ -146,7 +146,7 @@ import { useTabsStore } from '../stores/tabs'
 import { useUiStore } from '../stores/ui'
 import { setupKeyboardShortcuts } from '../utils/shortcuts'
 import type { Connection } from '../types'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 
 import TitleBar from '../components/layout/TitleBar.vue'
 import Sidebar from '../components/layout/Sidebar.vue'

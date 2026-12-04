@@ -22,8 +22,8 @@ import (
 	"yxpg/backend/storage"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	_ "modernc.org/sqlite"
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App struct
@@ -76,6 +76,18 @@ func NewApp() *App {
 	return &App{
 		initialQuery: initialQuery,
 	}
+}
+
+// ServiceStartup is called by Wails v3 when the app starts
+func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
+	a.startup(ctx)
+	return nil
+}
+
+// ServiceShutdown is called by Wails v3 when the app stops
+func (a *App) ServiceShutdown() error {
+	a.shutdown(a.ctx)
+	return nil
 }
 
 // startup is called when the app starts
@@ -413,22 +425,24 @@ func (a *App) GetDatabases(connID string) ([]string, error) {
 
 // BrowseBackupFile opens save dialog and returns the file path
 func (a *App) BrowseBackupFile(defaultFilename string) (string, error) {
-	return wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
-		DefaultFilename: defaultFilename,
-		Title:           "Choose Backup Save Location",
-		Filters: []wailsruntime.FileFilter{
+	return application.Get().Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+		Filename: defaultFilename,
+		Title:    "Choose Backup Save Location",
+		Filters: []application.FileFilter{
 			{DisplayName: "SQL Files (*.sql)", Pattern: "*.sql"},
 			{DisplayName: "Backup Files (*.backup; *.dump)", Pattern: "*.backup;*.dump"},
 			{DisplayName: "All Files (*.*)", Pattern: "*.*"},
 		},
-	})
+	}).PromptForSingleSelection()
 }
 
 // BrowseBackupFolder opens folder selection dialog and returns the path
 func (a *App) BrowseBackupFolder() (string, error) {
-	return wailsruntime.OpenDirectoryDialog(a.ctx, wailsruntime.OpenDialogOptions{
-		Title: "Choose Backup Directory",
-	})
+	return application.Get().Dialog.OpenFileWithOptions(&application.OpenFileDialogOptions{
+		Title:                "Choose Backup Directory",
+		CanChooseDirectories: true,
+		CanChooseFiles:       false,
+	}).PromptForSingleSelection()
 }
 
 // StartBackup begins the pg_dump process
@@ -511,9 +525,10 @@ func (a *App) GetDbPath() string {
 
 // SelectDbFile opens a file dialog to pick/create SQLite database file (.sys)
 func (a *App) SelectDbFile() (string, error) {
-	return wailsruntime.OpenFileDialog(a.ctx, wailsruntime.OpenDialogOptions{
-		Title: "Pilih / Buat File Database SQLite (.sys)",
-		Filters: []wailsruntime.FileFilter{
+	return application.Get().Dialog.OpenFileWithOptions(&application.OpenFileDialogOptions{
+		Title:          "Pilih / Buat File Database SQLite (.sys)",
+		CanChooseFiles: true,
+		Filters: []application.FileFilter{
 			{
 				DisplayName: "SQLite Database (*.sys;*.db;*.sqlite)",
 				Pattern:     "*.sys;*.db;*.sqlite",
@@ -523,7 +538,7 @@ func (a *App) SelectDbFile() (string, error) {
 				Pattern:     "*.*",
 			},
 		},
-	})
+	}).PromptForSingleSelection()
 }
 
 // SetDbPath sets the active SQLite database path, re-opens the DB, and reloads data stores

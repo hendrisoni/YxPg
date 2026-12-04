@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Connection, ConnectionTestResult, SchemaInfo, TableInfo, ColumnInfo } from '../types'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 
 // Wails runtime bindings declaration
 declare global {

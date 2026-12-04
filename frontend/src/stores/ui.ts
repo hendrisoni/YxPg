@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Notification } from '../types'
-import * as App from '../../wailsjs/go/main/App'
+import * as App from '../../bindings/yxpg/app'
 
 export const useUiStore = defineStore('ui', () => {
   const sidebarOpen = computed(() => true)

@@ -42,7 +42,7 @@ export interface ColumnInfo {
   default_value?: any
   is_primary_key: boolean
   ordinal_position: number
-  character_maximum_length?: number
+  character_maximum_length?: number | null
   comment?: string
 }
 
